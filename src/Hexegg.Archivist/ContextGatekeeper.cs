@@ -58,15 +58,15 @@ public sealed class ContextGatekeeper : IContextGatekeeper
         _logger.LogDebug("Active dimensions for query: {Dimensions}", string.Join(", ", activeDimensions));
 
         // Phase 2: Retrieve candidate hexeggs from wiki + vector store
-        var wikiCandidates = await RetrieveWikiHexeggsAsync(query, activeDimensions, budget, ct);
-        var vectorCandidates = await RetrieveVectorHexeggsAsync(query, agentKnowledgeTags, budget, ct);
+        var wikiCandidates = await RetrieveWikiHexeggsAsync(query, activeDimensions, ct);
+        var vectorCandidates = await RetrieveVectorHexeggsAsync(query, agentKnowledgeTags, ct);
 
         // Phase 3: Competitive ranking — all candidates compete for budget
-        var rankedWiki = RankHexeggs(wikiCandidates, activeDimensions, budget.WikiFactsBudget, exclusionLog);
-        var rankedRetrieval = RankHexeggs(vectorCandidates, activeDimensions, budget.RetrievalBudget, exclusionLog);
+        var rankedWiki = RankHexeggs(wikiCandidates, budget.WikiFactsBudget, exclusionLog);
+        var rankedRetrieval = RankHexeggs(vectorCandidates, budget.RetrievalBudget, exclusionLog);
 
         // Phase 4: Assemble conversation history (sliding window with compaction)
-        var history = await AssembleHistoryAsync(sessionId, budget.ConversationBudget, ct);
+        var history = await AssembleHistoryAsync(sessionId, ct);
 
         // Phase 5: Build final context
         var systemPrompt = await BuildSystemPromptAsync(ct);
@@ -127,7 +127,6 @@ public sealed class ContextGatekeeper : IContextGatekeeper
     private async Task<List<RelevanceScore>> RetrieveWikiHexeggsAsync(
         HexeggMessage query,
         HashSet<WikiDimension> dimensions,
-        ContextBudget budget,
         CancellationToken ct)
     {
         var wikiQuery = new WikiQuery
@@ -156,7 +155,6 @@ public sealed class ContextGatekeeper : IContextGatekeeper
     private async Task<List<RelevanceScore>> RetrieveVectorHexeggsAsync(
         HexeggMessage query,
         IReadOnlyList<string> agentTags,
-        ContextBudget budget,
         CancellationToken ct)
     {
         try
@@ -173,7 +171,6 @@ public sealed class ContextGatekeeper : IContextGatekeeper
 
     private List<RelevanceScore> RankHexeggs(
         List<RelevanceScore> candidates,
-        HashSet<WikiDimension> activeDimensions,
         int tokenBudget,
         List<string> exclusionLog)
     {
@@ -214,7 +211,6 @@ public sealed class ContextGatekeeper : IContextGatekeeper
 
     private async Task<List<ConversationTurn>> AssembleHistoryAsync(
         string sessionId,
-        int tokenBudget,
         CancellationToken ct)
     {
         var allTurns = await _sessions.GetHistoryAsync(sessionId, ct);
