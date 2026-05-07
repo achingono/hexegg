@@ -1,0 +1,62 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Hexegg.Core.Configuration;
+using Hexegg.Core.Interfaces;
+
+namespace Hexegg.Scheduler;
+
+/// <summary>
+/// Registers and manages proactive scheduled tasks.
+/// Connects job definitions (from config) to the CronScheduler.
+/// </summary>
+public sealed class ProactiveTaskRunner
+{
+    private readonly IScheduler _scheduler;
+    private readonly Jobs.WikiMaintenanceJob _wikiJob;
+    private readonly Jobs.ModelLimitSyncJob _syncJob;
+    private readonly HexeggConfig _config;
+    private readonly ILogger<ProactiveTaskRunner> _logger;
+
+    public ProactiveTaskRunner(
+        IScheduler scheduler,
+        Jobs.WikiMaintenanceJob wikiJob,
+        Jobs.ModelLimitSyncJob syncJob,
+        IOptions<HexeggConfig> config,
+        ILogger<ProactiveTaskRunner> logger)
+    {
+        _scheduler = scheduler;
+        _wikiJob = wikiJob;
+        _syncJob = syncJob;
+        _config = config.Value;
+        _logger = logger;
+    }
+
+    public async Task StartAsync(CancellationToken ct)
+    {
+        if (!_config.Scheduler.Enabled)
+        {
+            _logger.LogInformation("Scheduler disabled in configuration");
+            return;
+        }
+
+        // Register built-in maintenance job
+        await _scheduler.ScheduleAsync(
+            "wiki-maintenance",
+            _config.Scheduler.WikiMaintenanceCron,
+            _wikiJob.ExecuteAsync,
+            ct);
+
+        // Phase 4 — model limit sync (only when routing is enabled)
+        if (_config.Routing.Enabled)
+        {
+            await _scheduler.ScheduleAsync(
+                "model-limit-sync",
+                _config.Routing.ModelLimitSyncCron,
+                _syncJob.ExecuteAsync,
+                ct);
+        }
+
+        _logger.LogInformation("Proactive tasks registered: {Jobs}",
+            string.Join(", ", _scheduler.ListScheduledJobs()));
+    }
+}

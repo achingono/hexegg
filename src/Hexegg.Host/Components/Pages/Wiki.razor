@@ -1,0 +1,237 @@
+@page "/wiki"
+@using System.Diagnostics.CodeAnalysis
+@using Hexegg.Core.Enums
+@using Hexegg.Core.Interfaces
+@using Hexegg.Core.Models
+@attribute [ExcludeFromCodeCoverage]
+@inject IWikiStore WikiStore
+@rendermode InteractiveServer
+
+<div class="page-header">
+    <h1><span class="text-neon"><HexeggIcon Name="wiki" /></span> Wiki</h1>
+    <p class="subtitle">5W1H knowledge base browser</p>
+</div>
+
+<!-- Dimension tabs -->
+<div class="dimension-tabs">
+    @foreach (var dim in AllDimensions)
+    {
+        <button class="dimension-tab @(dim == ActiveDimension ? "active" : "")"
+                @onclick="() => SelectDimension(dim)">
+            @dim @(DimensionCounts.GetValueOrDefault(dim, 0))
+        </button>
+    }
+</div>
+
+<!-- Search -->
+<div class="search-box">
+    <HexeggIcon Name="search" Class="search-icon" />
+    <input class="search-input"
+           @bind="SearchQuery"
+           @bind:event="oninput"
+           @bind:after="OnSearch"
+           placeholder="Search wiki entries..." />
+</div>
+
+<!-- Entry list -->
+<div class="content-grid stagger-in">
+    @if (SelectedEntry is not null)
+    {
+        <!-- Entry detail -->
+        <div class="glass-card" style="grid-column: 1 / -1;">
+            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
+                <div>
+                    <h2>@SelectedEntry.Subject</h2>
+                    <span class="dimension-tab active" style="font-size: 0.7rem;">@SelectedEntry.Dimension</span>
+                </div>
+                <button class="btn-ghost" @onclick="() => SelectedEntry = null" aria-label="Close entry details">
+                    <HexeggIcon Name="close" Class="button-icon" /> Close
+                </button>
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <span class="text-muted" style="font-size: 0.8rem;">
+                    ID: <span class="text-mono text-cyan">@SelectedEntry.Id</span>
+                    · Accessed: @SelectedEntry.AccessCount times
+                    · Last: @SelectedEntry.LastAccessed.ToString("yyyy-MM-dd HH:mm")
+                </span>
+            </div>
+
+            <h3 class="text-cyan" style="margin-bottom: 0.75rem;">Facts (@SelectedEntry.Facts.Count)</h3>
+            <table class="hexegg-table">
+                <thead>
+                    <tr>
+                        <th style="width: 50%;">Claim</th>
+                        <th>Confidence</th>
+                        <th>Source</th>
+                        <th>Last Confirmed</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var fact in SelectedEntry.Facts)
+                    {
+                        <tr>
+                            <td>@fact.Claim</td>
+                            <td>
+                                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                    <div class="confidence-bar" style="width: 80px;">
+                                        <div class="confidence-fill @GetConfidenceClass(fact.Confidence)"
+                                             style="width: @(fact.Confidence * 100)%"></div>
+                                    </div>
+                                    <span class="text-mono" style="font-size: 0.75rem;">@fact.Confidence.ToString("P0")</span>
+                                </div>
+                            </td>
+                            <td class="text-muted" style="font-size: 0.8rem;">@(fact.Source ?? "—")</td>
+                            <td class="text-muted" style="font-size: 0.8rem;">@fact.LastConfirmed.ToString("MM/dd HH:mm")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            @if (SelectedEntry.Relations.Count > 0)
+            {
+                <h3 class="text-cyan" style="margin: 1rem 0 0.5rem;">Relations</h3>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    @foreach (var rel in SelectedEntry.Relations)
+                    {
+                        <span class="status-badge status-healthy" style="cursor: pointer;">@rel</span>
+                    }
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        @foreach (var entry in Entries)
+        {
+            <div class="glass-card" style="cursor: pointer;" @onclick="() => SelectEntry(entry)">
+                <div style="display: flex; justify-content: space-between; align-items: start;">
+                    <h3>@entry.Subject</h3>
+                    <span class="dimension-tab active" style="font-size: 0.65rem; padding: 0.15rem 0.5rem;">@entry.Dimension</span>
+                </div>
+                <p class="text-muted" style="font-size: 0.8rem; margin-top: 0.5rem;">
+                    @entry.Facts.Count facts · @entry.AccessCount accesses
+                </p>
+                @if (entry.Facts.Count > 0)
+                {
+                    <p style="font-size: 0.85rem; margin-top: 0.5rem; color: var(--text-secondary);">
+                        @entry.Facts[0].Claim
+                    </p>
+                }
+            </div>
+        }
+
+        @if (Entries.Count == 0)
+        {
+            <div class="glass-card" style="text-align: center; grid-column: 1 / -1; padding: 3rem;">
+                <p class="text-muted">No entries found</p>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private static readonly string[] AllDimensions = ["all", "who", "what", "where", "when", "why", "how"];
+    private string ActiveDimension = "all";
+    private string SearchQuery = "";
+    private List<WikiEntry> Entries = [];
+    private WikiEntry? SelectedEntry;
+    private Dictionary<string, int> DimensionCounts = [];
+    private CancellationTokenSource? _searchDebounceCts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDimensionCounts();
+        await LoadEntries();
+    }
+
+    private async Task LoadDimensionCounts()
+    {
+        DimensionCounts.Clear();
+        var total = 0;
+        foreach (var dim in Enum.GetValues<WikiDimension>())
+        {
+            var entries = await WikiStore.ListByDimensionAsync(dim, CancellationToken.None);
+            var key = dim.ToString().ToLowerInvariant();
+            var count = entries.Count;
+            DimensionCounts[key] = count;
+            total += count;
+        }
+
+        DimensionCounts["all"] = total;
+    }
+
+    private async Task LoadEntries()
+    {
+        if (ActiveDimension != "all" && Enum.TryParse<WikiDimension>(ActiveDimension, true, out var dim))
+        {
+            var filtered = await WikiStore.ListByDimensionAsync(dim, CancellationToken.None);
+            Entries = ApplyQueryFilter(filtered).ToList();
+        }
+        else
+        {
+            if (!string.IsNullOrWhiteSpace(SearchQuery))
+            {
+                var results = await WikiStore.QueryAsync(new WikiQuery { TextQuery = SearchQuery }, CancellationToken.None);
+                Entries = [.. results];
+            }
+            else
+            {
+                var all = new List<WikiEntry>();
+                foreach (var d in Enum.GetValues<WikiDimension>())
+                {
+                    var entries = await WikiStore.ListByDimensionAsync(d, CancellationToken.None);
+                    all.AddRange(entries);
+                }
+
+                Entries = all;
+            }
+        }
+    }
+
+    private async Task SelectDimension(string dim)
+    {
+        ActiveDimension = dim;
+        SelectedEntry = null;
+        await LoadEntries();
+    }
+
+    private void SelectEntry(WikiEntry entry) => SelectedEntry = entry;
+
+    private async Task OnSearch()
+    {
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        _searchDebounceCts = new CancellationTokenSource();
+
+        try
+        {
+            await Task.Delay(180, _searchDebounceCts.Token);
+            await LoadEntries();
+        }
+        catch (TaskCanceledException)
+        {
+            // Ignore: another keystroke superseded this search.
+        }
+    }
+
+    private static string GetConfidenceClass(double confidence) =>
+        confidence >= 0.7 ? "confidence-high" :
+        confidence >= 0.4 ? "confidence-medium" : "confidence-low";
+
+    private IEnumerable<WikiEntry> ApplyQueryFilter(IEnumerable<WikiEntry> entries)
+    {
+        if (string.IsNullOrWhiteSpace(SearchQuery))
+            return entries;
+
+        return entries.Where(e =>
+            e.Subject.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase) ||
+            e.Facts.Any(f => f.Claim.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    public void Dispose()
+    {
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+    }
+}

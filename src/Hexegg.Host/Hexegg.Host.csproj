@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>dotnet-Hexegg.Host-78661395-eb1c-42f2-af91-bcbacaa164a1</UserSecretsId>
+    <InternalsVisibleTo>Hexegg.Tests.Unit</InternalsVisibleTo>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.7" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="10.0.7" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.1" />
+    <PackageReference Include="Serilog.Extensions.Hosting" Version="9.0.0" />
+    <PackageReference Include="Serilog.Settings.Configuration" Version="9.0.0" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
+    <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Hexegg.Core\Hexegg.Core.csproj" />
+    <ProjectReference Include="..\Hexegg.Commander\Hexegg.Commander.csproj" />
+    <ProjectReference Include="..\Hexegg.Thinker\Hexegg.Thinker.csproj" />
+    <ProjectReference Include="..\Hexegg.Archivist\Hexegg.Archivist.csproj" />
+    <ProjectReference Include="..\Hexegg.Scheduler\Hexegg.Scheduler.csproj" />
+    <ProjectReference Include="..\Hexegg.Plugins\Hexegg.Plugins.csproj" />
+  </ItemGroup>
+</Project>

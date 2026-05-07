@@ -1,0 +1,221 @@
+namespace Hexegg.Core.Configuration;
+
+/// <summary>
+/// Root configuration model, bound from appsettings.json under "Hexegg" key.
+/// </summary>
+public sealed class HexeggConfig
+{
+    public const string SectionName = "Hexegg";
+
+    public LiteLlmConfig LiteLlm { get; set; } = new();
+    public QdrantConfig Qdrant { get; set; } = new();
+    public SignalConfig Signal { get; set; } = new();
+    public UnstructuredConfig Unstructured { get; set; } = new();
+    public WikiConfig Wiki { get; set; } = new();
+    public AgentsConfig Agents { get; set; } = new();
+    public KnowledgeConfig Knowledge { get; set; } = new();
+    public ContextConfig Context { get; set; } = new();
+    public SchedulerConfig Scheduler { get; set; } = new();
+    public AuthConfig Auth { get; set; } = new();
+    public RoutingConfig Routing { get; set; } = new();
+    public EngagementRules Engagement { get; set; } = new();
+
+    // Channel configuration for Phase 4
+    public string? SignalPhoneNumber { get; set; }
+    public string? SignalServerUrl { get; set; }
+    public string? SignalApiToken { get; set; }
+    public string? DiscordBotToken { get; set; }
+    public string? DiscordChannelId { get; set; }
+}
+
+public enum AuthMode { LocalPasscode, Oidc, Disabled }
+
+public sealed class AuthConfig
+{
+    public AuthMode Mode { get; set; } = AuthMode.LocalPasscode;
+    public int SessionDurationMinutes { get; set; } = 480;
+    public int TokenDefaultExpirationDays { get; set; } = 90;
+    public string[] AllowedOrigins { get; set; } = [];
+    public LocalPasscodeConfig Local { get; set; } = new();
+    public OidcConfig Oidc { get; set; } = new();
+    public RateLimitConfig RateLimit { get; set; } = new();
+}
+
+public sealed class LocalPasscodeConfig
+{
+    public int MinLength { get; set; } = 8;
+    public int MaxFailedAttempts { get; set; } = 5;
+    public int LockoutMinutes { get; set; } = 15;
+}
+
+public sealed class OidcConfig
+{
+    public string Authority { get; set; } = "";
+    public string ClientId { get; set; } = "";
+    public string ClientSecret { get; set; } = "";
+    public string CallbackPath { get; set; } = "/auth/oidc/callback";
+    public string[] Scopes { get; set; } = ["openid", "profile", "email"];
+    public string AdminSubjectClaim { get; set; } = "";
+    public string AdminClaimType { get; set; } = "sub";
+}
+
+public sealed class RateLimitConfig
+{
+    public int LoginPerMinutePerIp { get; set; } = 5;
+    public int LoginPerHourPerIp { get; set; } = 20;
+    public int LoginPerMinuteGlobal { get; set; } = 50;
+    public int TokenCreationPerHour { get; set; } = 10;
+}
+
+public sealed class LiteLlmConfig
+{
+    public string BaseUrl { get; set; } = "http://litellm:4000";
+    public string ApiKey { get; set; } = "sk-hexegg-local";
+    public string DefaultModel { get; set; } = "small";
+    public string EmbeddingModel { get; set; } = "embedding-small";
+    public int ContextWindowTokens { get; set; } = 128_000;
+}
+
+public sealed class QdrantConfig
+{
+    public string Host { get; set; } = "qdrant";
+    public int Port { get; set; } = 6334;
+    /// <summary>
+    /// Legacy collection name. Use Knowledge.CollectionName for the unified knowledge collection.
+    /// Retained for backward compatibility with existing Qdrant data.
+    /// </summary>
+    public string CollectionName { get; set; } = "hexegg_knowledge";
+    public int EmbeddingDimension { get; set; } = 1536;
+}
+
+public sealed class SignalConfig
+{
+    public string CliPath { get; set; } = "/usr/bin/signal-cli";
+    public string Account { get; set; } = "";
+    public bool Enabled { get; set; } = true;
+    public string[] AllowedSenders { get; set; } = [];
+
+    /// <summary>
+    /// Base URL of the signal-daemon HTTP sidecar (e.g. "http://hexegg-signal:8080").
+    /// When set, <see cref="SignalRestApiAdapter"/> is used instead of the local
+    /// signal-cli child process, which eliminates config-lock contention.
+    /// </summary>
+    public string DaemonBaseUrl { get; set; } = "";
+}
+
+public sealed class UnstructuredConfig
+{
+    public bool Enabled { get; set; } = true;
+    public string BaseUrl { get; set; } = "http://unstructured:8000";
+    public int TimeoutSeconds { get; set; } = 120;
+}
+
+public sealed class AgentsConfig
+{
+    public string BasePath { get; set; } = "/app/data/agents";
+}
+
+public sealed class WikiConfig
+{
+    public string BasePath { get; set; } = "/app/data/wiki";
+    public int MaxFactsPerEntry { get; set; } = 20;
+    public int StaleFactDays { get; set; } = 30;
+    public double MinConfidenceThreshold { get; set; } = 0.5;
+}
+
+public sealed class ContextConfig
+{
+    public double SemanticSimilarityWeight { get; set; } = 0.40;
+    public double RecencyDecayWeight { get; set; } = 0.20;
+    public double DimensionMatchWeight { get; set; } = 0.25;
+    public double InteractionFrequencyWeight { get; set; } = 0.15;
+    public double MinRelevanceThreshold { get; set; } = 0.65;
+    public int MaxConversationTurns { get; set; } = 15;
+}
+
+public sealed class KnowledgeConfig
+{
+    public bool Enabled { get; set; } = true;
+    public string CollectionName { get; set; } = "hexegg_knowledge";
+    public int EmbeddingDimension { get; set; } = 1536;
+    public string DocumentsPath { get; set; } = "/app/data/agents/main/documents";
+    public string[] DefaultDocumentTags { get; set; } = ["general"];
+    public Dictionary<string, AgentScopeConfig> AgentScopes { get; set; } = new();
+    public List<TagRule> TagRules { get; set; } = [];
+}
+
+public sealed class AgentScopeConfig
+{
+    public string[] Tags { get; set; } = [];
+    public string Description { get; set; } = "";
+}
+
+public sealed class TagRule
+{
+    public string PathPattern { get; set; } = "";
+    public string[] Tags { get; set; } = [];
+}
+
+public sealed class SchedulerConfig
+{
+    public bool Enabled { get; set; } = true;
+    public string WikiMaintenanceCron { get; set; } = "0 3 * * *"; // 3 AM daily
+}
+
+public sealed class RoutingConfig
+{
+    /// <summary>
+    /// When true, the intelligent routing pipeline is active.
+    /// When false (default/phase-0), the static DefaultModel is used for all requests.
+    /// </summary>
+    public bool Enabled { get; set; } = false;
+
+    /// <summary>
+    /// Phase 1 — Shadow mode: routing runs in parallel but its response is discarded.
+    /// Only the SelectionLog is emitted; the static response is returned to the user.
+    /// Requires Enabled=true.
+    /// </summary>
+    public bool ShadowMode { get; set; } = true;
+
+    /// <summary>
+    /// Phase 2/3 — Whether the quality gate is applied and can trigger escalation.
+    /// Set false (Phase 2) to use routing without quality-based retries.
+    /// Set true (Phase 3) to enable full escalation on quality failures.
+    /// </summary>
+    public bool EnableQualityEscalation { get; set; } = false;
+
+    // Complexity classification thresholds (FR-1)
+    public int SmallMaxTokens { get; set; } = 4_000;
+    public int SmallMaxConstraints { get; set; } = 3;
+    public int MediumMaxTokens { get; set; } = 16_000;
+    public int MediumMaxConstraints { get; set; } = 8;
+
+    // LiteLLM tier aliases (AC-5)
+    public string SmallAlias { get; set; } = "small";
+    public string MediumAlias { get; set; } = "medium";
+    public string LargeAlias { get; set; } = "large";
+
+    // Provider health / failure handling (FR-5)
+    public int CooldownSeconds { get; set; } = 60;
+    public int MaxProviderAttempts { get; set; } = 3;
+    public int MaxSelectionBudgetMs { get; set; } = 30_000;
+
+    // Quality gate thresholds (FR-4)
+    public int QualityMinOutputLength { get; set; } = 80;
+    public double QualityMinConstraintCoverage { get; set; } = 0.80;
+
+    // Spend guard (FR-8)
+    public SpendGuardConfig SpendGuard { get; set; } = new();
+
+    // Phase 4 — model limit sync job
+    public string ModelLimitSyncCron { get; set; } = "0 4 * * *"; // 4 AM daily
+}
+
+public sealed class SpendGuardConfig
+{
+    /// <summary>Daily paid-request soft threshold (warning alert). 0 = disabled.</summary>
+    public int DailyPaidRequestSoftLimit { get; set; } = 0;
+
+    /// <summary>Daily paid-request hard threshold (disables paid fallback). 0 = disabled.</summary>
+    public int DailyPaidRequestHardLimit { get; set; } = 0;
+}
