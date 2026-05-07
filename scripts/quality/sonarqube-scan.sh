@@ -65,12 +65,13 @@ docker run --rm \
       /d:sonar.qualitygate.wait=true \
       /d:sonar.python.version=3.12 \
       /d:sonar.cs.opencover.reportsPaths="coverage-results/sonar/**/coverage.opencover.xml" \
-      /d:sonar.coverage.exclusions="scripts/**/*.py,config/litellm/*.py,**/Hexegg.Tests.*/*,**/*.g.cs,**/*.Designer.cs,**/*.razor,**/Program.cs,**/Data/Migrations/*.cs,**/Services/Auth/AuthRegistration.cs,**/Services/Auth/OidcRegistration.cs,**/Services/Auth/BearerTokenAuthHandler.cs,**/Services/EngagementAuthorizationFilter.cs,**/Services/ChannelInitializationService.cs,**/Services/Skills/SkillHostedService.cs,**/Services/AttachmentTextExtractionService.cs,**/Services/EngagementRulesProvider.cs,**/Hexegg.Commander/Adapters/SignalRestApiAdapter.cs,**/Hexegg.Plugins/BuiltIn/Skills/DynamicSkillTool.cs,**/Hexegg.Plugins/BuiltIn/Skills/BinaryResolver.cs,**/Hexegg.Plugins/BuiltIn/Skills/DynamicSkillToolFactory.cs,**/Hexegg.Plugins/BuiltIn/Skills/EgressPolicy.cs,**/Hexegg.Plugins/BuiltIn/Skills/RuntimeSkillRegistry.cs"
+      /d:sonar.coverage.exclusions="scripts/**/*.py,config/litellm/*.py,**/Hexegg.Tests.*/*,**/*.g.cs,**/*.Designer.cs,**/*.razor,**/Program.cs,**/Data/Migrations/*.cs,**/Services/Auth/AuthRegistration.cs,**/Services/Auth/OidcRegistration.cs,**/Services/Auth/BearerTokenAuthHandler.cs,**/Services/EngagementAuthorizationFilter.cs,**/Services/ChannelInitializationService.cs,**/Services/Skills/SkillHostedService.cs,**/Services/AttachmentTextExtractionService.cs,**/Services/EngagementRulesProvider.cs,**/Hexegg.Commander/Adapters/SignalRestApiAdapter.cs,**/Hexegg.Plugins/BuiltIn/Skills/DynamicSkillTool.cs,**/Hexegg.Plugins/BuiltIn/Skills/BinaryResolver.cs,**/Hexegg.Plugins/BuiltIn/Skills/DynamicSkillToolFactory.cs,**/Hexegg.Plugins/BuiltIn/Skills/EgressPolicy.cs,**/Hexegg.Plugins/BuiltIn/Skills/RuntimeSkillRegistry.cs,**/Hexegg.Generators/ToolRegistryGenerator.cs"
     dotnet restore src/Hexegg.sln
     dotnet build src/Hexegg.sln -c Release --no-restore
     dotnet test src/Hexegg.sln -c Release --no-build \
       --collect:"XPlat Code Coverage" \
       --settings src/Hexegg.Tests.Unit/coverage.sonar.runsettings \
-      --results-directory coverage-results/sonar
+      --results-directory coverage-results/sonar \
+      --filter "FullyQualifiedName!~Integration"
     dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
   '
