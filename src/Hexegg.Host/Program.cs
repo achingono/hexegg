@@ -219,6 +219,13 @@ try
         var paths = sp.GetRequiredService<HexeggHostPaths>();
         return new LiteLlmRoutingConfigService(paths.LiteLlmConfigPath);
     });
+    builder.Services.AddSingleton<IModelLimitDriftService>(sp =>
+    {
+        var paths = sp.GetRequiredService<HexeggHostPaths>();
+        var scriptPath = builder.Configuration["Hexegg:LiteLlm:DriftScriptPath"]
+            ?? Path.Combine(AppContext.BaseDirectory, "scripts", "sync_litellm_model_limits.py");
+        return new ModelLimitDriftService(scriptPath, paths.LiteLlmConfigPath);
+    });
 
     // Authentication & Authorization
     builder.Services.AddHexeggAuth(builder.Configuration, configuredDataDir);
