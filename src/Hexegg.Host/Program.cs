@@ -198,6 +198,7 @@ try
     // Scheduler
     builder.Services.AddSingleton<IScheduler, CronScheduler>();
     builder.Services.AddSingleton<Hexegg.Scheduler.Jobs.WikiMaintenanceJob>();
+    builder.Services.AddSingleton<Hexegg.Scheduler.Jobs.ChatFactScrubJob>();
     builder.Services.AddSingleton<Hexegg.Scheduler.Jobs.ModelLimitSyncJob>();
     builder.Services.AddSingleton<Hexegg.Scheduler.ProactiveTaskRunner>();
 

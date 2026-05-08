@@ -22,8 +22,12 @@ public class ProactiveTaskRunnerTests
             NullLogger<Hexegg.Scheduler.Jobs.WikiMaintenanceJob>.Instance);
 
         var config = Options.Create(new HexeggConfig { Scheduler = new SchedulerConfig { Enabled = false } });
+        var scrubJob = new Hexegg.Scheduler.Jobs.ChatFactScrubJob(
+            Substitute.For<ISessionStore>(),
+            Substitute.For<IWikiStore>(),
+            NullLogger<Hexegg.Scheduler.Jobs.ChatFactScrubJob>.Instance);
         var syncJob = new Hexegg.Scheduler.Jobs.ModelLimitSyncJob(config, NullLogger<Hexegg.Scheduler.Jobs.ModelLimitSyncJob>.Instance);
-        var runner = new ProactiveTaskRunner(scheduler, job, syncJob, config, NullLogger<ProactiveTaskRunner>.Instance);
+        var runner = new ProactiveTaskRunner(scheduler, job, scrubJob, syncJob, config, NullLogger<ProactiveTaskRunner>.Instance);
 
         await runner.StartAsync(CancellationToken.None);
 
@@ -45,14 +49,30 @@ public class ProactiveTaskRunnerTests
                 NullLogger<Hexegg.Archivist.Wiki.WikiCompiler>.Instance),
             NullLogger<Hexegg.Scheduler.Jobs.WikiMaintenanceJob>.Instance);
 
-        var config = Options.Create(new HexeggConfig { Scheduler = new SchedulerConfig { Enabled = true, WikiMaintenanceCron = "0 3 * * *" } });
+        var config = Options.Create(new HexeggConfig
+        {
+            Scheduler = new SchedulerConfig
+            {
+                Enabled = true,
+                WikiMaintenanceCron = "0 3 * * *",
+                ChatFactScrubCron = "30 2 * * *"
+            }
+        });
+        var scrubJob = new Hexegg.Scheduler.Jobs.ChatFactScrubJob(
+            Substitute.For<ISessionStore>(),
+            Substitute.For<IWikiStore>(),
+            NullLogger<Hexegg.Scheduler.Jobs.ChatFactScrubJob>.Instance);
         var syncJob = new Hexegg.Scheduler.Jobs.ModelLimitSyncJob(config, NullLogger<Hexegg.Scheduler.Jobs.ModelLimitSyncJob>.Instance);
-        var runner = new ProactiveTaskRunner(scheduler, job, syncJob, config, NullLogger<ProactiveTaskRunner>.Instance);
+        var runner = new ProactiveTaskRunner(scheduler, job, scrubJob, syncJob, config, NullLogger<ProactiveTaskRunner>.Instance);
 
         await runner.StartAsync(CancellationToken.None);
 
         await scheduler.Received(1).ScheduleAsync(
             "wiki-maintenance", "0 3 * * *",
+            Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>());
+
+        await scheduler.Received(1).ScheduleAsync(
+            "chat-fact-scrub", "30 2 * * *",
             Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>());
     }
 }
